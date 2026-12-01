@@ -1,3 +1,4 @@
+---
 name: "Setup Enry"
 author: "Yevhen Fabizhevskyi"
 description: "Setup Enry GitHub Action"
@@ -52,19 +53,23 @@ runs:
       run: ./collect-info.sh "${INPUT_FORCE}"
       shell: sh
       working-directory: "${{ github.action_path }}/src"
+
     - name: Setup curl
       if: ${{ steps.info.outputs.bin-installed == 'false' && steps.info.outputs.curl-installed == 'false' }}
       run: ./install-curl.sh
       shell: sh
       working-directory: "${{ github.action_path }}/src"
+
     - name: Setup git
       if: ${{ steps.info.outputs.bin-installed == 'false' && steps.info.outputs.git-installed == 'false' }}
       run: ./install-git.sh
       shell: sh
       working-directory: "${{ github.action_path }}/src"
+
     - name: Setup jq
       if: ${{ steps.info.outputs.bin-installed == 'false' }}
       uses: chainguard-actions/dcarbone-install-jq-action@efa8e9f7a3dfcc191ed4b728b7b62ecc349a4ffe # v3
+
     - name: Get latest release
       if: ${{ steps.info.outputs.bin-installed == 'false' && inputs.version == 'latest' }}
       id: latest-release
@@ -73,6 +78,7 @@ runs:
       run: ./get-latest-release.sh "go-enry/enry" "${INPUT_GITHUB_TOKEN}"
       shell: sh
       working-directory: "${{ github.action_path }}/src"
+
     - name: Download enry
       if: ${{ steps.info.outputs.bin-installed == 'false' }}
       id: download-enry
@@ -82,12 +88,14 @@ runs:
         ref: ${{ format('v{0}', inputs.version == 'latest' && steps.latest-release.outputs.version || inputs.version) }}
         fetch-depth: 1
         path: ${{ steps.info.outputs.bin-dir }}
+
     - name: Setup Go
       if: ${{ steps.info.outputs.bin-installed == 'false' && steps.info.outputs.go-installed == 'false' }}
       uses: chainguard-actions/actions-setup-go@20018d272d0aca816f467eb6dfcb403725e5d7ca # v6
       with:
         go-version-file: "${{ steps.info.outputs.bin-path }}/go.mod"
         cache-dependency-path: "${{ steps.info.outputs.bin-path }}"
+
     - name: Install enry
       if: ${{ steps.info.outputs.bin-installed == 'false' }}
       id: install-enry
@@ -95,20 +103,21 @@ runs:
         INPUT_VERSION: "${{ inputs.version }}"
         ENRY_REF: "${{ steps.download-enry.outputs.ref }}"
       run: |
-        go build \
-          -ldflags "-X main.commit=$(git rev-parse HEAD)" \
-          -ldflags "-X main.version=${ENRY_REF}"
+        go build -ldflags="-X main.commit=$(git rev-parse HEAD) -X main.version=${ENRY_REF}"
         target_dir="${RUNNER_TEMP}/bin"
         mkdir -p "${target_dir}"
         mv enry "${target_dir}"
-        echo "${target_dir}" >> "$GITHUB_PATH"
+        safe_target_dir=$(printf '%s' "${target_dir}" | tr -d '\n\r')
+        echo "${safe_target_dir}" >> "$GITHUB_PATH"
       shell: sh
       working-directory: ${{ steps.info.outputs.bin-path }}
+
     - name: Clean up
       env:
         BIN_PATH: ${{ steps.info.outputs.bin-path }}
       run: rm -rf "${BIN_PATH}"
       shell: sh
+
     - name: Print version
       run: enry --version
       shell: sh
